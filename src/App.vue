@@ -3,7 +3,6 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   ArrowDown,
   ArrowLeftRight,
-  ArrowRight,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -18,7 +17,6 @@ import {
   RefreshCcw,
   RotateCcw,
   Save,
-  Sparkles,
 } from '@lucide/vue'
 import {
   buildMergedText,
@@ -30,6 +28,7 @@ import {
 } from './lib/diff'
 
 type ViewMode = 'split' | 'unified'
+type SectionKey = 'drafts' | 'comparison' | 'final'
 
 const STORAGE_KEY = 'diff-collaboration-v2'
 const sourceA = ref('')
@@ -43,12 +42,17 @@ const finalEdited = ref(false)
 const lastComparedA = ref('')
 const lastComparedB = ref('')
 const currentChangeIndex = ref(0)
+const openSections = ref<Record<SectionKey, boolean>>({
+  drafts: true,
+  comparison: false,
+  final: false,
+})
 const toast = ref('')
 let toastTimer: number | undefined
 
-const modeOptions: { value: DiffMode; label: string; description: string }[] = [
-  { value: 'full', label: 'Entire document', description: 'Compare both drafts as a whole' },
-  { value: 'sentence', label: 'Sentence', description: 'Review changes sentence by sentence' },
+const modeOptions: { value: DiffMode; label: string }[] = [
+  { value: 'full', label: 'Entire document' },
+  { value: 'sentence', label: 'Sentence' },
 ]
 
 const sampleA = `# A New Way to Collaborate on Research
@@ -102,6 +106,61 @@ const comparisonStale = computed(
     hasCompared.value &&
     (sourceA.value !== lastComparedA.value || sourceB.value !== lastComparedB.value),
 )
+const draftsSummary = computed(
+  () =>
+    `A ${sourceA.value.length.toLocaleString()} · B ${sourceB.value.length.toLocaleString()} chars`,
+)
+const comparisonSummary = computed(() =>
+  hasCompared.value
+    ? `${changeBlocks.value.length} changes · ${unresolvedCount.value} unresolved`
+    : 'Not started',
+)
+const finalSummary = computed(() =>
+  hasCompared.value
+    ? `${finalStats.value.chars.toLocaleString()} chars${finalEdited.value ? ' · Edited' : ''}`
+    : 'Not created',
+)
+
+function toggleSection(section: SectionKey) {
+  if (section !== 'drafts' && !hasCompared.value) {
+    notify('Compare the drafts to unlock this step.')
+    return
+  }
+
+  const willOpen = !openSections.value[section]
+  if (willOpen && window.matchMedia('(max-width: 640px)').matches) {
+    openSections.value = {
+      drafts: false,
+      comparison: false,
+      final: false,
+      [section]: true,
+    }
+    return
+  }
+  openSections.value[section] = willOpen
+}
+
+function moveToSection(section: SectionKey) {
+  if (window.matchMedia('(max-width: 640px)').matches) {
+    openSections.value = {
+      drafts: false,
+      comparison: false,
+      final: false,
+      [section]: true,
+    }
+  } else {
+    if (section === 'comparison') openSections.value.drafts = false
+    if (section === 'final') openSections.value.comparison = false
+    openSections.value[section] = true
+  }
+
+  nextTick(() => {
+    document.getElementById(section)?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    })
+  })
+}
 
 function notify(message: string) {
   toast.value = message
@@ -124,13 +183,7 @@ function runComparison() {
   lastComparedB.value = sourceB.value
   finalEdited.value = false
   currentChangeIndex.value = 0
-
-  nextTick(() => {
-    document.querySelector('#comparison')?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start',
-    })
-  })
+  moveToSection('comparison')
 }
 
 function setResolution(block: DiffBlock, resolution: Resolution) {
@@ -181,6 +234,11 @@ function resetAll() {
   blocks.value = []
   finalText.value = ''
   hasCompared.value = false
+  openSections.value = {
+    drafts: true,
+    comparison: false,
+    final: false,
+  }
   localStorage.removeItem(STORAGE_KEY)
 }
 
@@ -204,12 +262,19 @@ async function handleFile(event: Event, target: 'a' | 'b') {
 
 function navigateChange(direction: -1 | 1) {
   if (!changeBlocks.value.length) return
+  openSections.value.comparison = true
+  if (window.matchMedia('(max-width: 640px)').matches) {
+    openSections.value.drafts = false
+    openSections.value.final = false
+  }
   currentChangeIndex.value =
     (currentChangeIndex.value + direction + changeBlocks.value.length) %
     changeBlocks.value.length
-  document
-    .getElementById(changeBlocks.value[currentChangeIndex.value].id)
-    ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  nextTick(() => {
+    document
+      .getElementById(changeBlocks.value[currentChangeIndex.value].id)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  })
 }
 
 async function copyText(text: string, label = 'Text') {
@@ -321,152 +386,209 @@ onUnmounted(() => {
     </header>
 
     <main id="top">
-      <section class="hero">
-        <div class="eyebrow"><Sparkles :size="14" /> From comparison to completion, in one place</div>
-        <h1>Turn two different drafts<br />into <em>one stronger document.</em></h1>
-        <p>
-          Review what changed, choose the strongest phrasing, and export your
-          final draft as plain text or Markdown.
-        </p>
-      </section>
-
-      <section class="workspace-card source-section" aria-labelledby="source-title">
-        <div class="section-heading">
-          <div>
-            <span class="step-number">01</span>
-            <h2 id="source-title">Add the drafts you want to compare</h2>
-          </div>
-          <button class="text-button" type="button" @click="loadSample">
-            <FileText :size="15" />
-            Load sample drafts
-          </button>
-        </div>
-
-        <div class="source-grid">
-          <article class="source-panel source-a">
-            <header>
-              <div class="source-label">
-                <span class="source-badge">A</span>
-                <div>
-                  <strong>Original draft</strong>
-                  <small>{{ sourceA.length.toLocaleString() }} characters</small>
-                </div>
-              </div>
-              <label class="file-button">
-                <FolderOpen :size="15" />
-                Open file
-                <input
-                  type="file"
-                  accept=".txt,.md,.markdown,.tex,text/plain,text/markdown"
-                  @change="handleFile($event, 'a')"
-                />
-              </label>
-            </header>
-            <textarea
-              v-model="sourceA"
-              aria-label="Original draft A"
-              placeholder="Paste the first draft or open a file."
-              spellcheck="true"
-            ></textarea>
-          </article>
-
-          <button
-            class="swap-button"
-            type="button"
-            title="Swap drafts A and B"
-            aria-label="Swap drafts A and B"
-            @click="swapSources"
-          >
-            <ArrowLeftRight :size="18" />
-          </button>
-
-          <article class="source-panel source-b">
-            <header>
-              <div class="source-label">
-                <span class="source-badge">B</span>
-                <div>
-                  <strong>Revised draft</strong>
-                  <small>{{ sourceB.length.toLocaleString() }} characters</small>
-                </div>
-              </div>
-              <label class="file-button">
-                <FolderOpen :size="15" />
-                Open file
-                <input
-                  type="file"
-                  accept=".txt,.md,.markdown,.tex,text/plain,text/markdown"
-                  @change="handleFile($event, 'b')"
-                />
-              </label>
-            </header>
-            <textarea
-              v-model="sourceB"
-              aria-label="Revised draft B"
-              placeholder="Paste the second draft or open a file."
-              spellcheck="true"
-            ></textarea>
-          </article>
-        </div>
-
-        <div class="compare-bar">
-          <label class="select-field">
-            <span>Comparison level</span>
-            <span class="select-wrap">
-              <select v-model="diffMode" aria-label="Comparison level">
-                <option v-for="option in modeOptions" :key="option.value" :value="option.value">
-                  {{ option.label }}
-                </option>
-              </select>
-              <ChevronDown :size="14" />
-            </span>
-          </label>
-          <span class="mode-description">
-            {{ modeOptions.find((option) => option.value === diffMode)?.description }}
-          </span>
-          <span class="shortcut">⌘/Ctrl + Enter</span>
-          <button class="primary-button" type="button" @click="runComparison">
-            Compare drafts
-            <ArrowDown :size="17" />
-          </button>
-        </div>
+      <section class="compact-intro">
+        <h1>Compare drafts. Build one final version.</h1>
+        <p>Review, merge, and edit in three steps.</p>
       </section>
 
       <section
-        v-if="hasCompared"
+        id="drafts"
+        class="workspace-card accordion-section source-section"
+        :class="{ 'is-open': openSections.drafts }"
+        aria-labelledby="source-title"
+      >
+        <button
+          class="accordion-trigger"
+          type="button"
+          :aria-expanded="openSections.drafts"
+          aria-controls="drafts-panel"
+          @click="toggleSection('drafts')"
+        >
+          <span class="accordion-step" :class="{ complete: hasCompared }">
+            <Check v-if="hasCompared" :size="15" />
+            <span v-else>01</span>
+          </span>
+          <span class="accordion-title">
+            <strong id="source-title">Drafts</strong>
+            <small>{{ draftsSummary }}</small>
+          </span>
+          <span class="accordion-status" :class="sourceA || sourceB ? 'ready' : 'idle'">
+            {{ sourceA || sourceB ? 'Ready' : 'Empty' }}
+          </span>
+          <span class="accordion-action">
+            {{ openSections.drafts ? 'Collapse' : 'Expand' }}
+            <ChevronDown :size="18" :class="{ rotated: !openSections.drafts }" />
+          </span>
+        </button>
+
+        <Transition name="section-reveal">
+          <div v-if="openSections.drafts" id="drafts-panel" class="accordion-body">
+            <div class="panel-toolbar">
+              <span>Original and revised drafts</span>
+              <button class="text-button" type="button" @click="loadSample">
+                <FileText :size="15" />
+                Load sample
+              </button>
+            </div>
+
+            <div class="source-grid">
+              <article class="source-panel source-a">
+                <header>
+                  <div class="source-label">
+                    <span class="source-badge">A</span>
+                    <div>
+                      <strong>Original draft</strong>
+                      <small>{{ sourceA.length.toLocaleString() }} characters</small>
+                    </div>
+                  </div>
+                  <label class="file-button">
+                    <FolderOpen :size="15" />
+                    Open file
+                    <input
+                      type="file"
+                      accept=".txt,.md,.markdown,.tex,text/plain,text/markdown"
+                      @change="handleFile($event, 'a')"
+                    />
+                  </label>
+                </header>
+                <textarea
+                  v-model="sourceA"
+                  aria-label="Original draft A"
+                  placeholder="Paste the first draft or open a file."
+                  spellcheck="true"
+                ></textarea>
+              </article>
+
+              <button
+                class="swap-button"
+                type="button"
+                title="Swap drafts A and B"
+                aria-label="Swap drafts A and B"
+                @click="swapSources"
+              >
+                <ArrowLeftRight :size="18" />
+              </button>
+
+              <article class="source-panel source-b">
+                <header>
+                  <div class="source-label">
+                    <span class="source-badge">B</span>
+                    <div>
+                      <strong>Revised draft</strong>
+                      <small>{{ sourceB.length.toLocaleString() }} characters</small>
+                    </div>
+                  </div>
+                  <label class="file-button">
+                    <FolderOpen :size="15" />
+                    Open file
+                    <input
+                      type="file"
+                      accept=".txt,.md,.markdown,.tex,text/plain,text/markdown"
+                      @change="handleFile($event, 'b')"
+                    />
+                  </label>
+                </header>
+                <textarea
+                  v-model="sourceB"
+                  aria-label="Revised draft B"
+                  placeholder="Paste the second draft or open a file."
+                  spellcheck="true"
+                ></textarea>
+              </article>
+            </div>
+
+            <div class="compare-bar">
+              <label class="select-field">
+                <span>Comparison level</span>
+                <span class="select-wrap">
+                  <select v-model="diffMode" aria-label="Comparison level">
+                    <option v-for="option in modeOptions" :key="option.value" :value="option.value">
+                      {{ option.label }}
+                    </option>
+                  </select>
+                  <ChevronDown :size="14" />
+                </span>
+              </label>
+              <span class="shortcut">⌘/Ctrl + Enter</span>
+              <button class="primary-button" type="button" @click="runComparison">
+                Compare drafts
+                <ArrowDown :size="17" />
+              </button>
+            </div>
+          </div>
+        </Transition>
+      </section>
+
+      <section
         id="comparison"
-        class="workspace-card comparison-section"
+        class="workspace-card accordion-section comparison-section"
+        :class="{ 'is-open': openSections.comparison, 'is-locked': !hasCompared }"
         aria-labelledby="comparison-title"
       >
-        <div class="section-heading comparison-heading">
-          <div>
-            <span class="step-number">02</span>
-            <h2 id="comparison-title">Review the differences and choose</h2>
-          </div>
-          <div class="view-toggle" aria-label="Comparison view">
-            <button
-              type="button"
-              :class="{ active: viewMode === 'split' }"
-              @click="viewMode = 'split'"
-            >
-              Side by side
-            </button>
-            <button
-              type="button"
-              :class="{ active: viewMode === 'unified' }"
-              @click="viewMode = 'unified'"
-            >
-              Unified
-            </button>
-          </div>
-        </div>
+        <button
+          class="accordion-trigger"
+          type="button"
+          :aria-expanded="openSections.comparison"
+          :aria-disabled="!hasCompared"
+          aria-controls="comparison-panel"
+          @click="toggleSection('comparison')"
+        >
+          <span
+            class="accordion-step"
+            :class="{ complete: hasCompared && unresolvedCount === 0 }"
+          >
+            <Check v-if="hasCompared && unresolvedCount === 0" :size="15" />
+            <span v-else>02</span>
+          </span>
+          <span class="accordion-title">
+            <strong id="comparison-title">Comparison</strong>
+            <small>{{ comparisonSummary }}</small>
+          </span>
+          <span
+            class="accordion-status"
+            :class="!hasCompared ? 'idle' : unresolvedCount ? 'attention' : 'complete'"
+          >
+            {{ !hasCompared ? 'Waiting' : unresolvedCount ? `${unresolvedCount} unresolved` : 'Complete' }}
+          </span>
+          <span class="accordion-action">
+            {{ openSections.comparison ? 'Collapse' : 'Expand' }}
+            <ChevronDown :size="18" :class="{ rotated: !openSections.comparison }" />
+          </span>
+        </button>
 
-        <div v-if="comparisonStale" class="stale-notice">
-          <RefreshCcw :size="16" />
-          <span>The source drafts changed after this comparison was created.</span>
-          <button type="button" @click="runComparison">Compare again</button>
-        </div>
+        <Transition name="section-reveal">
+          <div
+            v-if="openSections.comparison && hasCompared"
+            id="comparison-panel"
+            class="accordion-body"
+          >
+            <div class="panel-toolbar comparison-toolbar">
+              <span>{{ similarity }}% match</span>
+              <div class="view-toggle" aria-label="Comparison view">
+                <button
+                  type="button"
+                  :class="{ active: viewMode === 'split' }"
+                  @click="viewMode = 'split'"
+                >
+                  Side by side
+                </button>
+                <button
+                  type="button"
+                  :class="{ active: viewMode === 'unified' }"
+                  @click="viewMode = 'unified'"
+                >
+                  Unified
+                </button>
+              </div>
+            </div>
 
-        <div class="comparison-summary">
+            <div v-if="comparisonStale" class="stale-notice">
+              <RefreshCcw :size="16" />
+              <span>Drafts changed.</span>
+              <button type="button" @click="runComparison">Compare again</button>
+            </div>
+
+            <div class="comparison-summary">
           <div class="summary-stat">
             <strong>{{ similarity }}%</strong>
             <span>Match</span>
@@ -617,22 +739,67 @@ onUnmounted(() => {
           <button type="button" @click="selectAllFrom('a')">Use A for all</button>
           <button type="button" @click="selectAllFrom('b')">Use B for all</button>
         </div>
+
+            <div class="section-next">
+              <span>{{ unresolvedCount }} unresolved</span>
+              <button type="button" @click="moveToSection('final')">
+                Review final draft
+                <ChevronRight :size="16" />
+              </button>
+            </div>
+          </div>
+        </Transition>
       </section>
 
       <section
-        v-if="hasCompared"
-        class="workspace-card final-section"
+        id="final"
+        class="workspace-card accordion-section final-section"
+        :class="{ 'is-open': openSections.final, 'is-locked': !hasCompared }"
         aria-labelledby="final-title"
       >
-        <div class="section-heading final-heading">
-          <div>
-            <span class="step-number">03</span>
-            <h2 id="final-title">Finish your final draft</h2>
-          </div>
-          <div class="autosave"><span class="status-dot"></span><Save :size="14" /> Saved automatically</div>
-        </div>
+        <button
+          class="accordion-trigger"
+          type="button"
+          :aria-expanded="openSections.final"
+          :aria-disabled="!hasCompared"
+          aria-controls="final-panel"
+          @click="toggleSection('final')"
+        >
+          <span
+            class="accordion-step"
+            :class="{ complete: hasCompared && unresolvedCount === 0 }"
+          >
+            <Check v-if="hasCompared && unresolvedCount === 0" :size="15" />
+            <span v-else>03</span>
+          </span>
+          <span class="accordion-title">
+            <strong id="final-title">Final draft</strong>
+            <small>{{ finalSummary }}</small>
+          </span>
+          <span
+            class="accordion-status"
+            :class="!hasCompared ? 'idle' : finalEdited ? 'edited' : 'complete'"
+          >
+            {{ !hasCompared ? 'Waiting' : finalEdited ? 'Edited' : 'Autosaved' }}
+          </span>
+          <span class="accordion-action">
+            {{ openSections.final ? 'Collapse' : 'Expand' }}
+            <ChevronDown :size="18" :class="{ rotated: !openSections.final }" />
+          </span>
+        </button>
 
-        <div v-if="unresolvedCount" class="unresolved-notice">
+        <Transition name="section-reveal">
+          <div
+            v-if="openSections.final && hasCompared"
+            id="final-panel"
+            class="accordion-body"
+          >
+            <div class="panel-toolbar">
+              <span>Final draft</span>
+              <span class="autosave"><span class="status-dot"></span><Save :size="14" /> Autosaved</span>
+            </div>
+
+            <div v-if="unresolvedCount" class="unresolved-notice">
           <Info :size="17" />
           <span>
             <strong>{{ unresolvedCount }}</strong>
@@ -640,9 +807,9 @@ onUnmounted(() => {
             Draft A is used as a placeholder for each unresolved change.
           </span>
           <button type="button" @click="navigateChange(1)">Go to changes</button>
-        </div>
+            </div>
 
-        <div class="editor-shell">
+            <div class="editor-shell">
           <div class="editor-toolbar">
             <div class="document-title">
               <FileText :size="17" />
@@ -677,8 +844,7 @@ onUnmounted(() => {
 
         <div class="export-row">
           <div>
-            <h3>Export your finished draft</h3>
-            <p>Copy it directly or save it in the format you need.</p>
+            <h3>Export</h3>
           </div>
           <div class="export-actions">
             <button type="button" @click="copyText(finalText, 'Final draft')">
@@ -692,24 +858,10 @@ onUnmounted(() => {
             </button>
           </div>
         </div>
-      </section>
-
-      <section v-if="!hasCompared" class="process-strip" aria-label="How it works">
-        <div><span>1</span><b>Compare drafts</b><small>Entire document or sentence level</small></div>
-        <ArrowRight :size="18" />
-        <div><span>2</span><b>Choose the wording</b><small>Use A, B, both, or edit</small></div>
-        <ArrowRight :size="18" />
-        <div><span>3</span><b>Finish the draft</b><small>Copy or save as Markdown</small></div>
+          </div>
+        </Transition>
       </section>
     </main>
-
-    <footer class="site-footer">
-      <div class="brand footer-brand">
-        <span class="brand-mark"><GitCompareArrows :size="17" /></span>
-        <span>diff collaboration</span>
-      </div>
-      <p>Every comparison is processed locally in your browser.</p>
-    </footer>
 
     <Transition name="toast">
       <div v-if="toast" class="toast-message" role="status">
