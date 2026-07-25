@@ -1,9 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Gowun+Batang:wght@400;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
   color: #24241f;
   background: #f4f3ee;
-  font-family: 'Inter', 'Noto Sans KR', sans-serif;
+  font-family: 'Inter', sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   --ink: #24241f;
@@ -128,8 +128,7 @@ label.file-button:focus-within {
 
 .icon-text-button,
 .text-button,
-.file-button,
-.close-button {
+.file-button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -172,7 +171,7 @@ main {
 .hero h1 {
   margin: 0;
   color: #272720;
-  font-family: 'Gowun Batang', serif;
+  font-family: 'DM Serif Display', serif;
   font-size: clamp(38px, 5vw, 62px);
   font-weight: 700;
   line-height: 1.22;
@@ -217,8 +216,7 @@ main {
 
 .source-section,
 .comparison-section,
-.final-section,
-.latex-section {
+.final-section {
   padding: 28px;
 }
 
@@ -251,7 +249,7 @@ main {
 
 .section-heading h2 {
   margin: 0;
-  font-family: 'Gowun Batang', serif;
+  font-family: 'DM Serif Display', serif;
   font-size: 21px;
   letter-spacing: -0.025em;
 }
@@ -365,7 +363,7 @@ main {
   outline: 0;
   color: #373730;
   background: #fff;
-  font-family: 'Noto Sans KR', sans-serif;
+  font-family: 'Inter', sans-serif;
   font-size: 13px;
   line-height: 1.85;
 }
@@ -476,8 +474,7 @@ main {
   transform: translateY(-1px);
 }
 
-.view-toggle,
-.segmented-control {
+.view-toggle {
   display: inline-flex;
   padding: 3px;
   border: 1px solid var(--line);
@@ -485,8 +482,7 @@ main {
   background: #f3f3ef;
 }
 
-.view-toggle button,
-.segmented-control button {
+.view-toggle button {
   padding: 6px 12px;
   border: 0;
   border-radius: 5px;
@@ -497,8 +493,7 @@ main {
   cursor: pointer;
 }
 
-.view-toggle button.active,
-.segmented-control button.active {
+.view-toggle button.active {
   color: #33332d;
   background: #fff;
   box-shadow: 0 1px 4px rgba(38, 38, 33, 0.1);
@@ -644,7 +639,7 @@ main {
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  font-family: 'Noto Sans KR', sans-serif;
+  font-family: 'Inter', sans-serif;
   font-size: 10px;
   line-height: 1.65;
   white-space: pre-wrap;
@@ -791,7 +786,7 @@ main {
 .diff-side p {
   margin: 0;
   color: #44443d;
-  font-family: 'Noto Sans KR', sans-serif;
+  font-family: 'Inter', sans-serif;
   font-size: 11px;
   line-height: 1.85;
   white-space: pre-wrap;
@@ -815,7 +810,7 @@ main {
 }
 
 .unified-diff {
-  font-family: 'Noto Sans KR', sans-serif;
+  font-family: 'Inter', sans-serif;
   font-size: 11px;
 }
 
@@ -874,7 +869,7 @@ main {
   border-radius: 7px;
   outline: none;
   background: #fff;
-  font-family: 'Noto Sans KR', sans-serif;
+  font-family: 'Inter', sans-serif;
   font-size: 11px;
   line-height: 1.7;
 }
@@ -924,7 +919,7 @@ main {
 
 .identical-state h3 {
   margin: 0 0 7px;
-  font-family: 'Gowun Batang', serif;
+  font-family: 'DM Serif Display', serif;
 }
 
 .identical-state p {
@@ -1023,7 +1018,7 @@ main {
   color: #363630;
   background:
     linear-gradient(90deg, transparent 0, transparent 25px, #f1f0ea 25px, #f1f0ea 26px, transparent 26px);
-  font-family: 'Noto Sans KR', sans-serif;
+  font-family: 'Inter', sans-serif;
   font-size: 13px;
   line-height: 2;
 }
@@ -1055,7 +1050,7 @@ main {
 
 .export-row h3 {
   margin: 0 0 4px;
-  font-family: 'Gowun Batang', serif;
+  font-family: 'DM Serif Display', serif;
   font-size: 14px;
 }
 
@@ -1087,205 +1082,6 @@ main {
 .export-actions button:hover {
   border-color: #a8b4aa;
   color: var(--accent);
-}
-
-.export-actions .latex-button {
-  padding-inline: 14px;
-  border-color: var(--accent);
-  color: #fff;
-  background: var(--accent);
-}
-
-.export-actions .latex-button:hover {
-  color: #fff;
-  background: #2d4f3d;
-}
-
-.latex-layout {
-  display: grid;
-  grid-template-columns: 255px 1fr;
-  min-height: 560px;
-  overflow: hidden;
-  border: 1px solid #d8d7cf;
-  border-radius: 11px;
-}
-
-.close-button {
-  display: grid;
-  width: 31px;
-  height: 31px;
-  place-items: center;
-  border-radius: 7px;
-}
-
-.close-button:hover {
-  background: #efeee8;
-}
-
-.latex-options {
-  padding: 20px;
-  border-right: 1px solid #dfded7;
-  background: #f8f8f4;
-}
-
-.option-group,
-.option-field {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin-bottom: 16px;
-}
-
-.option-group > label,
-.option-field > span {
-  color: #74746b;
-  font-size: 9px;
-  font-weight: 600;
-}
-
-.segmented-control {
-  width: 100%;
-}
-
-.segmented-control button {
-  flex: 1;
-}
-
-.option-field input,
-.option-field select {
-  width: 100%;
-  padding: 9px 10px;
-  border: 1px solid #d4d3cb;
-  border-radius: 6px;
-  outline: 0;
-  color: #44443d;
-  background: #fff;
-  font-size: 10px;
-}
-
-.check-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  margin: 13px 0;
-  cursor: pointer;
-}
-
-.check-option input {
-  width: 14px;
-  height: 14px;
-  margin: 1px 0 0;
-  accent-color: var(--accent);
-}
-
-.check-option span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.check-option b {
-  color: #55554e;
-  font-size: 9px;
-}
-
-.check-option small {
-  color: #99988f;
-  font-size: 8px;
-}
-
-.compile-note {
-  display: flex;
-  gap: 8px;
-  margin-top: 22px;
-  padding: 10px;
-  border-radius: 7px;
-  color: #68675f;
-  background: #ebeae4;
-}
-
-.compile-note p {
-  margin: 0;
-  font-size: 8px;
-  line-height: 1.6;
-}
-
-.latex-editor-wrap {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  background: #222521;
-}
-
-.code-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 44px;
-  padding: 0 14px;
-  color: #cfd7cf;
-  border-bottom: 1px solid #383b37;
-  background: #292c28;
-  font-family: 'DM Mono', monospace;
-  font-size: 9px;
-}
-
-.code-toolbar > span,
-.code-toolbar > div,
-.code-toolbar button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.code-toolbar > div {
-  gap: 4px;
-}
-
-.code-toolbar button {
-  padding: 6px 8px;
-  border: 1px solid #444843;
-  border-radius: 5px;
-  color: #bdc4bc;
-  background: #30332f;
-  font-size: 8px;
-  cursor: pointer;
-}
-
-.latex-editor {
-  display: block;
-  width: 100%;
-  min-height: 510px;
-  flex: 1;
-  padding: 22px 22px 72px;
-  resize: vertical;
-  border: 0;
-  outline: 0;
-  color: #d7ded6;
-  background: #222521;
-  caret-color: #fff;
-  font-family: 'DM Mono', monospace;
-  font-size: 10px;
-  line-height: 1.75;
-  tab-size: 2;
-}
-
-.download-tex {
-  position: absolute;
-  right: 18px;
-  bottom: 17px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border: 1px solid #6d8171;
-  border-radius: 7px;
-  color: #fff;
-  background: var(--accent);
-  font-size: 9px;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .process-strip {
@@ -1388,8 +1184,7 @@ main {
   }
 
   .source-grid,
-  .split-diff,
-  .latex-layout {
+  .split-diff {
     grid-template-columns: 1fr;
   }
 
@@ -1429,18 +1224,6 @@ main {
     justify-self: end;
   }
 
-  .latex-options {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0 18px;
-    border-right: 0;
-    border-bottom: 1px solid #dfded7;
-  }
-
-  .compile-note {
-    margin-top: 0;
-  }
-
   .export-row {
     align-items: flex-start;
     flex-direction: column;
@@ -1476,8 +1259,7 @@ main {
 
   .source-section,
   .comparison-section,
-  .final-section,
-  .latex-section {
+  .final-section {
     padding: 16px;
     border-radius: 12px;
   }
@@ -1574,14 +1356,6 @@ main {
   .export-actions button {
     flex: 1;
     justify-content: center;
-  }
-
-  .export-actions .latex-button {
-    min-width: 100%;
-  }
-
-  .latex-options {
-    grid-template-columns: 1fr;
   }
 
   .process-strip {

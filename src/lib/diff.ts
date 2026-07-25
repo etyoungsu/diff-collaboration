@@ -1,4 +1,4 @@
-export type DiffMode = 'paragraph' | 'sentence' | 'word' | 'line'
+export type DiffMode = 'full' | 'sentence'
 export type Resolution = 'unresolved' | 'a' | 'b' | 'both' | 'custom'
 
 export interface InlinePart {
@@ -23,23 +23,14 @@ interface Operation {
 }
 
 const separators: Record<DiffMode, string> = {
-  paragraph: '\n\n',
+  full: '\n\n',
   sentence: ' ',
-  word: '',
-  line: '\n',
 }
 
 function tokenize(text: string, mode: DiffMode): string[] {
   if (!text) return []
 
-  if (mode === 'paragraph') {
-    return text
-      .split(/\n\s*\n/)
-      .map((item) => item.trim())
-      .filter(Boolean)
-  }
-
-  if (mode === 'line') return text.replace(/\r\n/g, '\n').split('\n')
+  if (mode === 'full') return [text]
 
   if (mode === 'sentence') {
     return (
@@ -52,7 +43,7 @@ function tokenize(text: string, mode: DiffMode): string[] {
     )
   }
 
-  return text.match(/\s+|[^\s]+/g) ?? []
+  return []
 }
 
 function lcsOperations(a: string[], b: string[]): Operation[] {
@@ -202,8 +193,12 @@ export function buildMergedText(blocks: DiffBlock[], mode: DiffMode): string {
 }
 
 export function getSimilarity(aText: string, bText: string, mode: DiffMode): number {
-  const a = tokenize(aText, mode)
-  const b = tokenize(bText, mode)
+  const similarityTokens = (text: string) =>
+    mode === 'full'
+      ? (text.match(/[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) ?? [])
+      : tokenize(text, mode)
+  const a = similarityTokens(aText)
+  const b = similarityTokens(bText)
   if (!a.length && !b.length) return 100
   const equalCount = lcsOperations(a, b).filter((item) => item.type === 'equal').length
   return Math.round((equalCount / Math.max(a.length, b.length, 1)) * 100)
