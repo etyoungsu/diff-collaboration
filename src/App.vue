@@ -14,6 +14,9 @@ import {
   FolderOpen,
   GitCompareArrows,
   Info,
+  LockKeyhole,
+  Maximize2,
+  Minimize2,
   RefreshCcw,
   RotateCcw,
   Save,
@@ -42,6 +45,11 @@ const finalEdited = ref(false)
 const lastComparedA = ref('')
 const lastComparedB = ref('')
 const currentChangeIndex = ref(0)
+const sourceAEditorRef = ref<HTMLTextAreaElement | null>(null)
+const sourceBEditorRef = ref<HTMLTextAreaElement | null>(null)
+const isDraftsExpanded = ref(false)
+const finalEditorRef = ref<HTMLTextAreaElement | null>(null)
+const isFinalExpanded = ref(false)
 const openSections = ref<Record<SectionKey, boolean>>({
   drafts: true,
   comparison: false,
@@ -49,6 +57,8 @@ const openSections = ref<Record<SectionKey, boolean>>({
 })
 const toast = ref('')
 let toastTimer: number | undefined
+let draftResizeFrame: number | undefined
+let editorResizeFrame: number | undefined
 
 const modeOptions: { value: DiffMode; label: string }[] = [
   { value: 'full', label: 'Entire document' },
@@ -120,6 +130,77 @@ const finalSummary = computed(() =>
     ? `${finalStats.value.chars.toLocaleString()} chars${finalEdited.value ? ' · Edited' : ''}`
     : 'Not created',
 )
+
+function resizeDraftEditors() {
+  window.cancelAnimationFrame(draftResizeFrame ?? 0)
+  draftResizeFrame = window.requestAnimationFrame(() => {
+    if (!openSections.value.drafts) return
+
+    const isMobile = window.matchMedia('(max-width: 640px)').matches
+    const minHeight = isMobile ? 160 : 180
+    const defaultMaxHeight = isMobile ? 230 : 310
+    const expandedMaxHeight = Math.min(
+      720,
+      Math.max(defaultMaxHeight, Math.floor(window.innerHeight * 0.7)),
+    )
+    const maxHeight = isDraftsExpanded.value
+      ? expandedMaxHeight
+      : defaultMaxHeight
+
+    ;[sourceAEditorRef.value, sourceBEditorRef.value].forEach((editor) => {
+      if (!editor) return
+      editor.style.height = 'auto'
+      const contentHeight = editor.scrollHeight
+      const nextHeight = isDraftsExpanded.value
+        ? expandedMaxHeight
+        : Math.min(maxHeight, Math.max(minHeight, contentHeight))
+      editor.style.height = `${nextHeight}px`
+      editor.style.overflowY = contentHeight > maxHeight ? 'auto' : 'hidden'
+    })
+  })
+}
+
+function toggleDraftEditorSize() {
+  isDraftsExpanded.value = !isDraftsExpanded.value
+  resizeDraftEditors()
+}
+
+function resizeFinalEditor() {
+  window.cancelAnimationFrame(editorResizeFrame ?? 0)
+  editorResizeFrame = window.requestAnimationFrame(() => {
+    const editor = finalEditorRef.value
+    if (!editor || !openSections.value.final) return
+
+    const isMobile = window.matchMedia('(max-width: 640px)').matches
+    const minHeight = isMobile ? 180 : 220
+    const defaultMaxHeight = isMobile ? 360 : 420
+    const expandedMaxHeight = Math.min(
+      720,
+      Math.max(defaultMaxHeight, Math.floor(window.innerHeight * 0.7)),
+    )
+    const maxHeight = isFinalExpanded.value
+      ? expandedMaxHeight
+      : defaultMaxHeight
+
+    editor.style.height = 'auto'
+    const contentHeight = editor.scrollHeight
+    const nextHeight = isFinalExpanded.value
+      ? expandedMaxHeight
+      : Math.min(maxHeight, Math.max(minHeight, contentHeight))
+    editor.style.height = `${nextHeight}px`
+    editor.style.overflowY = contentHeight > maxHeight ? 'auto' : 'hidden'
+  })
+}
+
+function toggleFinalEditorSize() {
+  isFinalExpanded.value = !isFinalExpanded.value
+  resizeFinalEditor()
+}
+
+function resizeEditors() {
+  resizeDraftEditors()
+  resizeFinalEditor()
+}
 
 function toggleSection(section: SectionKey) {
   if (section !== 'drafts' && !hasCompared.value) {
@@ -234,6 +315,8 @@ function resetAll() {
   blocks.value = []
   finalText.value = ''
   hasCompared.value = false
+  isDraftsExpanded.value = false
+  isFinalExpanded.value = false
   openSections.value = {
     drafts: true,
     comparison: false,
@@ -324,8 +407,21 @@ watch(
   { deep: true },
 )
 
+watch(
+  [sourceA, sourceB, () => openSections.value.drafts, isDraftsExpanded],
+  resizeDraftEditors,
+  { flush: 'post' },
+)
+
+watch(
+  [finalText, () => openSections.value.final, isFinalExpanded],
+  resizeFinalEditor,
+  { flush: 'post' },
+)
+
 onMounted(() => {
   window.addEventListener('keydown', handleShortcut)
+  window.addEventListener('resize', resizeEditors)
   const saved = localStorage.getItem(STORAGE_KEY)
   if (!saved) return
   try {
@@ -365,7 +461,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleShortcut)
+  window.removeEventListener('resize', resizeEditors)
   window.clearTimeout(toastTimer)
+  window.cancelAnimationFrame(draftResizeFrame ?? 0)
+  window.cancelAnimationFrame(editorResizeFrame ?? 0)
 })
 </script>
 
@@ -378,7 +477,12 @@ onUnmounted(() => {
       </a>
       <nav class="header-actions" aria-label="Document actions">
         <span class="privacy-note"><span class="status-dot"></span> Your drafts stay on this device</span>
-        <button class="icon-text-button" type="button" @click="resetAll">
+        <button
+          class="icon-text-button danger-button"
+          type="button"
+          aria-label="Start over"
+          @click="resetAll"
+        >
           <RotateCcw :size="15" />
           <span>Start over</span>
         </button>
@@ -425,10 +529,22 @@ onUnmounted(() => {
           <div v-if="openSections.drafts" id="drafts-panel" class="accordion-body">
             <div class="panel-toolbar">
               <span>Original and revised drafts</span>
-              <button class="text-button" type="button" @click="loadSample">
-                <FileText :size="15" />
-                Load sample
-              </button>
+              <div class="panel-toolbar-actions">
+                <button
+                  class="control-secondary"
+                  type="button"
+                  :aria-expanded="isDraftsExpanded"
+                  @click="toggleDraftEditorSize"
+                >
+                  <Minimize2 v-if="isDraftsExpanded" :size="14" />
+                  <Maximize2 v-else :size="14" />
+                  {{ isDraftsExpanded ? 'Fit drafts' : 'Expand drafts' }}
+                </button>
+                <button class="text-button control-secondary" type="button" @click="loadSample">
+                  <FileText :size="15" />
+                  Load sample
+                </button>
+              </div>
             </div>
 
             <div class="source-grid">
@@ -441,7 +557,7 @@ onUnmounted(() => {
                       <small>{{ sourceA.length.toLocaleString() }} characters</small>
                     </div>
                   </div>
-                  <label class="file-button">
+                  <label class="file-button control-secondary">
                     <FolderOpen :size="15" />
                     Open file
                     <input
@@ -452,6 +568,7 @@ onUnmounted(() => {
                   </label>
                 </header>
                 <textarea
+                  ref="sourceAEditorRef"
                   v-model="sourceA"
                   aria-label="Original draft A"
                   placeholder="Paste the first draft or open a file."
@@ -478,7 +595,7 @@ onUnmounted(() => {
                       <small>{{ sourceB.length.toLocaleString() }} characters</small>
                     </div>
                   </div>
-                  <label class="file-button">
+                  <label class="file-button control-secondary">
                     <FolderOpen :size="15" />
                     Open file
                     <input
@@ -489,6 +606,7 @@ onUnmounted(() => {
                   </label>
                 </header>
                 <textarea
+                  ref="sourceBEditorRef"
                   v-model="sourceB"
                   aria-label="Revised draft B"
                   placeholder="Paste the second draft or open a file."
@@ -530,6 +648,7 @@ onUnmounted(() => {
           type="button"
           :aria-expanded="openSections.comparison"
           :aria-disabled="!hasCompared"
+          :disabled="!hasCompared"
           aria-controls="comparison-panel"
           @click="toggleSection('comparison')"
         >
@@ -551,8 +670,14 @@ onUnmounted(() => {
             {{ !hasCompared ? 'Waiting' : unresolvedCount ? `${unresolvedCount} unresolved` : 'Complete' }}
           </span>
           <span class="accordion-action">
-            {{ openSections.comparison ? 'Collapse' : 'Expand' }}
-            <ChevronDown :size="18" :class="{ rotated: !openSections.comparison }" />
+            <template v-if="!hasCompared">
+              Locked
+              <LockKeyhole :size="17" />
+            </template>
+            <template v-else>
+              {{ openSections.comparison ? 'Collapse' : 'Expand' }}
+              <ChevronDown :size="18" :class="{ rotated: !openSections.comparison }" />
+            </template>
           </span>
         </button>
 
@@ -585,7 +710,7 @@ onUnmounted(() => {
             <div v-if="comparisonStale" class="stale-notice">
               <RefreshCcw :size="16" />
               <span>Drafts changed.</span>
-              <button type="button" @click="runComparison">Compare again</button>
+              <button class="control-secondary" type="button" @click="runComparison">Compare again</button>
             </div>
 
             <div class="comparison-summary">
@@ -611,11 +736,11 @@ onUnmounted(() => {
             </div>
           </div>
           <div class="change-navigation">
-            <button type="button" aria-label="Previous change" @click="navigateChange(-1)">
+            <button class="icon-button" type="button" aria-label="Previous change" @click="navigateChange(-1)">
               <ChevronLeft :size="16" />
             </button>
             <span>{{ changeBlocks.length ? currentChangeIndex + 1 : 0 }} / {{ changeBlocks.length }}</span>
-            <button type="button" aria-label="Next change" @click="navigateChange(1)">
+            <button class="icon-button" type="button" aria-label="Next change" @click="navigateChange(1)">
               <ChevronRight :size="16" />
             </button>
           </div>
@@ -736,8 +861,8 @@ onUnmounted(() => {
 
         <div v-if="changeBlocks.length" class="bulk-actions">
           <span><Info :size="15" /> Resolve quickly</span>
-          <button type="button" @click="selectAllFrom('a')">Use A for all</button>
-          <button type="button" @click="selectAllFrom('b')">Use B for all</button>
+          <button class="control-secondary" type="button" @click="selectAllFrom('a')">Use A for all</button>
+          <button class="control-secondary" type="button" @click="selectAllFrom('b')">Use B for all</button>
         </div>
 
             <div class="section-next">
@@ -762,6 +887,7 @@ onUnmounted(() => {
           type="button"
           :aria-expanded="openSections.final"
           :aria-disabled="!hasCompared"
+          :disabled="!hasCompared"
           aria-controls="final-panel"
           @click="toggleSection('final')"
         >
@@ -783,8 +909,14 @@ onUnmounted(() => {
             {{ !hasCompared ? 'Waiting' : finalEdited ? 'Edited' : 'Autosaved' }}
           </span>
           <span class="accordion-action">
-            {{ openSections.final ? 'Collapse' : 'Expand' }}
-            <ChevronDown :size="18" :class="{ rotated: !openSections.final }" />
+            <template v-if="!hasCompared">
+              Locked
+              <LockKeyhole :size="17" />
+            </template>
+            <template v-else>
+              {{ openSections.final ? 'Collapse' : 'Expand' }}
+              <ChevronDown :size="18" :class="{ rotated: !openSections.final }" />
+            </template>
           </span>
         </button>
 
@@ -806,7 +938,7 @@ onUnmounted(() => {
             {{ unresolvedCount === 1 ? 'change is' : 'changes are' }} still unresolved.
             Draft A is used as a placeholder for each unresolved change.
           </span>
-          <button type="button" @click="navigateChange(1)">Go to changes</button>
+          <button class="control-secondary" type="button" @click="navigateChange(1)">Go to changes</button>
             </div>
 
             <div class="editor-shell">
@@ -816,20 +948,34 @@ onUnmounted(() => {
               <span>merged-draft.md</span>
               <small v-if="finalEdited">Edited</small>
             </div>
-            <button
-              v-if="finalEdited"
-              class="restore-button"
-              type="button"
-              title="Rebuild from merge decisions"
-              @click="syncMergeFromBlocks"
-            >
-              <RefreshCcw :size="14" />
-              Reapply decisions
-            </button>
+            <div class="editor-toolbar-actions">
+              <button
+                v-if="finalEdited"
+                class="restore-button control-secondary"
+                type="button"
+                title="Rebuild from merge decisions"
+                @click="syncMergeFromBlocks"
+              >
+                <RefreshCcw :size="14" />
+                Reapply decisions
+              </button>
+              <button
+                class="control-secondary editor-size-button"
+                type="button"
+                :aria-expanded="isFinalExpanded"
+                @click="toggleFinalEditorSize"
+              >
+                <Minimize2 v-if="isFinalExpanded" :size="14" />
+                <Maximize2 v-else :size="14" />
+                {{ isFinalExpanded ? 'Fit editor' : 'Expand editor' }}
+              </button>
+            </div>
           </div>
           <textarea
+            ref="finalEditorRef"
             v-model="finalText"
             class="final-editor"
+            :class="{ expanded: isFinalExpanded }"
             aria-label="Final merged draft"
             spellcheck="true"
             @input="markFinalEdited"
@@ -847,13 +993,13 @@ onUnmounted(() => {
             <h3>Export</h3>
           </div>
           <div class="export-actions">
-            <button type="button" @click="copyText(finalText, 'Final draft')">
+            <button class="control-secondary" type="button" @click="copyText(finalText, 'Final draft')">
               <Clipboard :size="16" /> Copy
             </button>
-            <button type="button" @click="downloadText(finalText, 'txt')">
+            <button class="control-secondary" type="button" @click="downloadText(finalText, 'txt')">
               <Download :size="16" /> TXT
             </button>
-            <button type="button" @click="downloadText(finalText, 'md')">
+            <button class="control-secondary" type="button" @click="downloadText(finalText, 'md')">
               <FileDown :size="16" /> Markdown
             </button>
           </div>
